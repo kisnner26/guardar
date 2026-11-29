@@ -10,11 +10,16 @@ app de iphone para bajar videos de tiktok, reels de instagram y videos de x pega
 
 ## que hace
 
-- pega el link (o lo detecta del portapapeles al abrir) y se guarda en fotos
+- pega el link (o varios, uno por linea) y se guarda en fotos; tambien lo detecta del portapapeles al abrir
 - tiktok en hd y sin marca de agua, fotos de carruseles incluidas
 - reels de instagram sin cuenta; para los que bloquean la descarga se puede iniciar sesion dentro de la app
 - videos, gif y fotos de tweets de x
-- album propio opcional, vibracion y deteccion de portapapeles configurables
+- videos, galerias e imagenes de reddit, uniendo video y audio en el telefono
+- streamable, bluesky, enlaces directos a mp4, mov, gif o imagen, y cualquier pagina que exponga un mp4
+- historial local con portada, repetir, copiar y borrar; estadisticas por plataforma
+- barra de progreso real y tarjeta de resultado con acceso directo a fotos
+- accion "guardar video" para la app atajos y siri
+- album propio opcional, vibracion, descarga al pegar o al abrir, todo configurable
 - swiftui puro, sin dependencias, ios 17 o superior
 
 ## como funciona
@@ -24,8 +29,12 @@ app de iphone para bajar videos de tiktok, reels de instagram y videos de x pega
 | tiktok | servicio publico tikwm.com |
 | instagram | pagina embebida del reel; si el embed esta bloqueado, la sesion del propio usuario |
 | x | api publica de fxtwitter |
+| reddit | json del post con la sesion del propio usuario; video y audio se unen con avfoundation |
+| streamable | api publica de streamable |
+| bluesky | api publica del appview y blob original del servidor del autor |
+| enlaces y otras paginas | archivo directo, o el mp4 que exponga la pagina (og:video, video, json-ld) |
 
-la sesion de instagram vive solo en el almacen de la app y se borra desde ajustes. nada se envia a servidores propios: no existen.
+las sesiones de instagram y reddit viven solo en el almacen de la app y se borran desde ajustes. nada se envia a servidores propios: no existen.
 
 ## compilar
 
@@ -39,6 +48,8 @@ con una cuenta gratuita de apple la firma caduca a los 7 dias y el limite es de 
 
 ## limites
 
-- los tres origenes son externos y pueden cambiar sin aviso; si algo deja de funcionar, lo mas probable es el parser de ese origen
+- los origenes son externos y pueden cambiar sin aviso; si algo deja de funcionar, lo mas probable es el parser de ese origen
+- no se descargan streams hls o dash (por ejemplo la mayoria de vimeo) ni youtube
+- las capturas son de una version anterior: no muestran el historial ni los ajustes nuevos
 - no descarga cuentas privadas
 - pensada para uso personal; respeta los derechos de quien creo el contenido
