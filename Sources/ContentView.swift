@@ -1,14 +1,21 @@
 import SwiftUI
 
+struct SvcID: Identifiable { let svc: Servicio; var id: String { svc.dominio } }
+
 struct ContentView: View {
     enum Phase: Equatable { case idle, working(String), done(String), failed(String) }
 
     @State private var text = ""
     @State private var phase: Phase = .idle
     @FocusState private var focused: Bool
-    @State private var showLogin = false
+    @State private var loginSvc: Servicio?
+    @State private var redditLogged = false
     @State private var igLogged = false
     @State private var showSettings = false
+    @State private var showHistory = false
+    @State private var progress: Double?
+    @State private var result: Registro?
+    @ObservedObject private var historial = Historial.shared
     @Environment(\.scenePhase) private var scenePhase
 
     private let ink = Color(red: 0.96, green: 0.94, blue: 0.89)
@@ -23,6 +30,12 @@ struct ContentView: View {
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .tracking(3).foregroundStyle(accent)
                     Spacer()
+                    Button { showHistory = true } label: {
+                        Text(historial.items.isEmpty ? "HISTORIAL" : "HISTORIAL \(historial.items.count)")
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .tracking(2).foregroundStyle(ink.opacity(0.6))
+                            .padding(.vertical, 8).padding(.leading, 16)
+                    }
                     Button { showSettings = true } label: {
                         Text("AJUSTES").font(.system(size: 12, weight: .medium, design: .monospaced))
                             .tracking(2).foregroundStyle(ink.opacity(0.6))
@@ -33,14 +46,14 @@ struct ContentView: View {
                     .font(.system(size: 46, weight: .black, design: .default))
                     .foregroundStyle(ink).lineSpacing(-4)
                     .padding(.top, 14)
-                Text("tiktok, instagram reels y x. va directo a fotos, sin pasar por icloud drive.")
+                Text("tiktok, instagram, x, reddit y mas. varios links a la vez. va directo a fotos, sin pasar por icloud drive.")
                     .font(.system(size: 14)).foregroundStyle(ink.opacity(0.55))
                     .padding(.top, 12)
 
                 Spacer(minLength: 24)
 
-                TextField("", text: $text, prompt: Text("tiktok, instagram o x").foregroundColor(ink.opacity(0.3)), axis: .vertical)
-                    .lineLimit(1...3)
+                TextField("", text: $text, prompt: Text("tiktok, instagram, x o reddit").foregroundColor(ink.opacity(0.3)), axis: .vertical)
+                    .lineLimit(1...5)
                     .font(.system(size: 15, design: .monospaced)).foregroundStyle(ink)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($focused)
@@ -62,15 +75,31 @@ struct ContentView: View {
                 }
                 .padding(.top, 16)
 
-                status.padding(.top, 22).frame(minHeight: 56, alignment: .topLeading)
+                status.padding(.top, 22)
+                if let p = progress, isWorking {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(ink.opacity(0.12))
+                            Rectangle().fill(accent).frame(width: g.size.width * p)
+                        }
+                    }.frame(height: 3).padding(.top, 12).animation(.easeOut(duration: 0.2), value: progress)
+                }
+                if let r = result, !isWorking { tarjeta(r).padding(.top, 18) }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 24)
         }
         .onChange(of: scenePhase) { _, p in if p == .active { grabClipboardIfLink() } }
-        .onAppear { grabClipboardIfLink(); Task { igLogged = await IGSession.isLoggedIn() } }
-        .sheet(isPresented: $showSettings) { AjustesView(igLogged: $igLogged, openLogin: { showLogin = true }) }
-        .sheet(isPresented: $showLogin) { IGLoginView { igLogged = true; phase = .done("instagram conectado") } }
+        .onAppear { grabClipboardIfLink(); Task { igLogged = await IGSession.isLoggedIn(); redditLogged = await IGSession.isLoggedIn(.reddit) } }
+        .sheet(isPresented: $showHistory) { HistorialView { link in text = link; start() } }
+        .sheet(isPresented: $showSettings) { AjustesView(igLogged: $igLogged, redditLogged: $redditLogged, openLogin: { s in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { loginSvc = s } }) }
+        .sheet(item: Binding(get: { loginSvc.map(SvcID.init) }, set: { loginSvc = $0?.svc })) { item in
+            IGLoginView(servicio: item.svc) {
+                if item.svc == .instagram { igLogged = true } else { redditLogged = true }
+                phase = .done("\(item.svc.titulo) conectado")
+            }
+        }
     }
 
     private var isWorking: Bool { if case .working = phase { return true } else { return false } }
@@ -97,8 +126,32 @@ struct ContentView: View {
         }
     }
 
+    private func tarjeta(_ r: Registro) -> some View {
+        HStack(spacing: 14) {
+            Group {
+                if let s = r.portada, let u = URL(string: s) {
+                    AsyncImage(url: u) { img in img.resizable().scaledToFill() } placeholder: { ink.opacity(0.08) }
+                } else { ink.opacity(0.08) }
+            }.frame(width: 64, height: 64).clipped()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(r.titulo.isEmpty ? r.fuente : r.titulo).font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(ink).lineLimit(2)
+                Text(r.fuente.uppercased()).font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(1.5).foregroundStyle(ink.opacity(0.45))
+                Button {
+                    if let u = URL(string: "photos-redirect://") { UIApplication.shared.open(u) }
+                } label: {
+                    Text("ABRIR FOTOS").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.2)
+                        .foregroundStyle(accent)
+                }.padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12).overlay(Rectangle().stroke(ink.opacity(0.18), lineWidth: 1))
+    }
+
     private func igButton() {
-        if igLogged { Task { await IGSession.logout(); igLogged = false } } else { showLogin = true }
+        if igLogged { Task { await IGSession.logout(); igLogged = false } } else { loginSvc = .instagram }
     }
 
     private func paste() {
@@ -109,23 +162,44 @@ struct ContentView: View {
         guard Ajuste.on(Ajuste.clipboard), text.isEmpty, UIPasteboard.general.hasStrings,
               let s = UIPasteboard.general.string, Downloader.extractLink(s) != nil else { return }
         text = s
+        if Ajuste.on(Ajuste.autoOpen) { start() }
     }
 
     private func start() {
         focused = false
         guard !isWorking else { return }
-        guard let link = Downloader.extractLink(text) else { phase = .failed(GuardarError.badLink.localizedDescription); return }
+        let links = Downloader.extractLinks(text)
+        guard !links.isEmpty else { phase = .failed(GuardarError.badLink.localizedDescription); return }
         Task {
-            do {
-                phase = .working("buscando video")
-                let clip = try await Downloader.fetch(link)
-                phase = .working("guardando en fotos")
-                let n = try await Downloader.save(clip)
-                phase = .done(n == 1 ? "guardado en fotos" : "\(n) fotos guardadas")
+            var ok = 0, fail = 0
+            var lastError = ""
+            var last: Registro?
+            for (i, link) in links.enumerated() {
+                let tag = links.count > 1 ? "\(i + 1) de \(links.count): " : ""
+                do {
+                    progress = 0
+                    phase = .working(tag + "buscando video")
+                    let clip = try await Downloader.fetch(link)
+                    phase = .working(tag + "guardando en fotos")
+                    let n = try await Downloader.save(clip) { p in Task { @MainActor in progress = p } }
+                    let reg = Registro(link: link.absoluteString, titulo: clip.title, autor: clip.author,
+                                       fuente: Downloader.fuente(link),
+                                       portada: (clip.cover ?? clip.images.first)?.absoluteString,
+                                       fecha: Date(), cantidad: n, esVideo: clip.video != nil)
+                    historial.agregar(reg)
+                    last = reg; ok += 1
+                } catch {
+                    fail += 1; lastError = error.localizedDescription
+                }
+            }
+            progress = nil
+            result = last
+            if fail == 0 {
+                phase = .done(ok == 1 ? "guardado en fotos" : "\(ok) guardados en fotos")
                 text = ""
                 if Ajuste.on(Ajuste.haptics) { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-            } catch {
-                phase = .failed(error.localizedDescription)
+            } else {
+                phase = .failed(ok > 0 ? "\(ok) guardados, \(fail) fallaron. \(lastError)" : lastError)
                 if Ajuste.on(Ajuste.haptics) { UINotificationFeedbackGenerator().notificationOccurred(.error) }
             }
         }
