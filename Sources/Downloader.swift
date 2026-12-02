@@ -8,6 +8,7 @@ struct Clip {
     var cover: URL?
     var video: URL?
     var images: [URL]
+    var referer: URL? = nil
     var audio: [URL] = []   // candidatos de audio por separado (videos de reddit)
 }
 
@@ -265,31 +266,89 @@ enum Downloader {
 
     // MARK: tiktok
     static func fetchTikTok(_ link: URL) async throws -> Clip {
+        do {
+            return try await fetchTikWM(link)
+        } catch {
+            try Task.checkCancellation()
+            return try await fetchTikTokPage(link)
+        }
+    }
+
+    private static func fetchTikWM(_ link: URL) async throws -> Clip {
         var comps = URLComponents(string: "https://www.tikwm.com/api/")!
         comps.queryItems = [.init(name: "url", value: link.absoluteString), .init(name: "hd", value: "1")]
         var req = URLRequest(url: comps.url!)
         req.timeoutInterval = 25
-        let (data, _) = try await URLSession.shared.data(for: req)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               (root["code"] as? Int) == 0,
               let d = root["data"] as? [String: Any] else { throw GuardarError.notFound }
-        let images = (d["images"] as? [String] ?? []).compactMap(URL.init)
+        let images = (d["images"] as? [String] ?? []).compactMap { tiktokMediaURL($0, relativeTo: comps.url) }
         let wantHD = Ajuste.on(Ajuste.hd)
-        let hdURL = (d["hdplay"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        let v = (wantHD ? hdURL : nil) ?? (d["play"] as? String) ?? hdURL
+        let hdURL = tiktokMediaURL(d["hdplay"], relativeTo: comps.url)
+        let standardURL = tiktokMediaURL(d["play"], relativeTo: comps.url)
+        let v = (wantHD ? hdURL : nil) ?? standardURL ?? hdURL
         let author = (d["author"] as? [String: Any])?["unique_id"] as? String ?? ""
         let clip = Clip(title: d["title"] as? String ?? "",
                         author: author,
-                        cover: (d["cover"] as? String).flatMap(URL.init),
-                        video: images.isEmpty ? v.flatMap(URL.init) : nil,
+                        cover: tiktokMediaURL(d["cover"], relativeTo: comps.url),
+                        video: images.isEmpty ? v : nil,
                         images: images)
         if clip.video == nil && clip.images.isEmpty { throw GuardarError.notFound }
         return clip
     }
 
-    private static func download(_ url: URL, ext: String, progress: ((Double) -> Void)? = nil) async throws -> URL {
-        let (tmp, resp) = try await ProgressDownload.run(url, progress: progress)
-        if let h = resp as? HTTPURLResponse, h.statusCode >= 400 { try? FileManager.default.removeItem(at: tmp); throw GuardarError.notFound }
+    private static func tiktokMediaURL(_ value: Any?, relativeTo base: URL? = nil) -> URL? {
+        guard let value = value as? String, !value.isEmpty,
+              let url = URL(string: value, relativeTo: base)?.absoluteURL,
+              url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+
+    private static func fetchTikTokPage(_ link: URL) async throws -> Clip {
+        var request = URLRequest(url: link, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue(safariUA, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let page = response.url,
+              let host = page.host?.lowercased(),
+              host == "tiktok.com" || host.hasSuffix(".tiktok.com"),
+              let html = String(data: data, encoding: .utf8) else {
+            throw GuardarError.network("tiktok no pudo responder. intenta de nuevo en unos minutos")
+        }
+
+        let mobileJSON = firstMatch(#"(?s)<script\b[^>]*\bid="api-data"[^>]*>(.*?)</script>"#, in: html)
+        let desktopJSON = firstMatch(#"(?s)<script\b[^>]*\bid="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>"#, in: html)
+        let mobile = mobileJSON.flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+        let desktop = desktopJSON.flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+        let scope = desktop?["__DEFAULT_SCOPE__"] as? [String: Any]
+        let detail = (mobile?["videoDetail"] ?? scope?["webapp.video-detail"]) as? [String: Any]
+        let info = detail?["itemInfo"] as? [String: Any]
+        guard let item = info?["itemStruct"] as? [String: Any],
+              let video = item["video"] as? [String: Any],
+              let url = tiktokMediaURL(video["downloadAddr"]) else { throw GuardarError.notFound }
+        let author = item["author"] as? [String: Any]
+        return Clip(title: item["desc"] as? String ?? "",
+                    author: author?["uniqueId"] as? String ?? "",
+                    cover: tiktokMediaURL(video["cover"]),
+                    video: url,
+                    images: [],
+                    referer: page)
+    }
+
+    private static func download(_ url: URL, ext: String, referer: URL? = nil, progress: ((Double) -> Void)? = nil) async throws -> URL {
+        var request = URLRequest(url: url)
+        if let referer {
+            request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer")
+            request.setValue(safariUA, forHTTPHeaderField: "User-Agent")
+        }
+        let (tmp, resp) = try await ProgressDownload.run(request, progress: progress)
+        if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) || h.mimeType == "text/html" {
+            try? FileManager.default.removeItem(at: tmp)
+            throw GuardarError.notFound
+        }
         let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ext)
         try FileManager.default.moveItem(at: tmp, to: dest)
         return dest
@@ -335,7 +394,7 @@ enum Downloader {
 
         var files: [(URL, Bool)] = []   // (archivo, esVideo)
         if let v = clip.video {
-            var file = try await download(v, ext: "mp4") { p in progress?(p * (clip.audio.isEmpty ? 1 : 0.85)) }
+            var file = try await download(v, ext: "mp4", referer: clip.referer) { p in progress?(p * (clip.audio.isEmpty ? 1 : 0.85)) }
             if !clip.audio.isEmpty, let merged = try? await mergeAudio(video: file, candidates: clip.audio) {
                 try? FileManager.default.removeItem(at: file)
                 file = merged
@@ -375,14 +434,14 @@ final class ProgressDownload: NSObject, URLSessionDownloadDelegate {
     private var onProgress: ((Double) -> Void)?
     private var moved: URL?
 
-    static func run(_ url: URL, progress: ((Double) -> Void)?) async throws -> (URL, URLResponse) {
+    static func run(_ request: URLRequest, progress: ((Double) -> Void)?) async throws -> (URL, URLResponse) {
         let d = ProgressDownload()
         d.onProgress = progress
         let session = URLSession(configuration: .default, delegate: d, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         return try await withCheckedThrowingContinuation { c in
             d.cont = c
-            session.downloadTask(with: url).resume()
+            session.downloadTask(with: request).resume()
         }
     }
 
