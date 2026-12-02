@@ -324,11 +324,13 @@ enum Downloader {
         let mobile = mobileJSON.flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
         let desktop = desktopJSON.flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
         let scope = desktop?["__DEFAULT_SCOPE__"] as? [String: Any]
-        let detail = (mobile?["videoDetail"] ?? scope?["webapp.video-detail"]) as? [String: Any]
+        let detail = (mobile?["videoDetail"]
+                      ?? scope?["webapp.video-detail"]
+                      ?? scope?["webapp.reflow.video.detail"]) as? [String: Any]
         let info = detail?["itemInfo"] as? [String: Any]
         guard let item = info?["itemStruct"] as? [String: Any],
               let video = item["video"] as? [String: Any],
-              let url = tiktokMediaURL(video["downloadAddr"]) else { throw GuardarError.notFound }
+              let url = tiktokMediaURL(video["downloadAddr"]) ?? tiktokMediaURL(video["playAddr"]) else { throw GuardarError.notFound }
         let author = item["author"] as? [String: Any]
         return Clip(title: item["desc"] as? String ?? "",
                     author: author?["uniqueId"] as? String ?? "",
