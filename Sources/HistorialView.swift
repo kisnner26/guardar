@@ -12,13 +12,13 @@ struct HistorialView: View {
     @State private var filtro = FiltroHistorial()
     var repetir: (String) -> Void
 
-    private let ink = Color(red: 0.96, green: 0.94, blue: 0.89)
-    private let accent = Color(red: 1.0, green: 0.36, blue: 0.2)
+    private let ink = Color.white
+    private let accent = Color.hielo
 
     var body: some View {
         let visibles = filtro.aplicar(historial.items.filter { $0.coincide(consulta, soloFavoritos: soloFavoritos) })
         ZStack {
-            Color(red: 0.05, green: 0.05, blue: 0.05).ignoresSafeArea()
+            Paisaje()
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("HISTORIAL").font(.system(size: 12, weight: .medium, design: .monospaced))
@@ -30,14 +30,14 @@ struct HistorialView: View {
                     Button("al azar", systemImage: "shuffle") { ficha = visibles.randomElement() }
                         .labelStyle(.iconOnly).foregroundStyle(accent).frame(width: 44, height: 44)
                         .disabled(visibles.isEmpty)
-                    Button("CERRAR") { dismiss() }
+                    Button("cerrar", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).frame(width: 44, height: 44)
                         .font(.system(size: 12, weight: .medium, design: .monospaced)).tracking(2)
                         .foregroundStyle(ink.opacity(0.6))
-                }.padding(.top, 28).padding(.horizontal, 24)
+                }.padding(.horizontal, 16).padding(.vertical, 5).cristal(27).padding(.horizontal, 16).padding(.top, 18)
 
                 if historial.items.isEmpty {
                     Text("todavia no hay descargas.\nlo que guardes aparece aqui.")
-                        .font(.system(size: 14, design: .monospaced)).foregroundStyle(ink.opacity(0.45))
+                        .font(.system(size: 14, design: .monospaced)).foregroundStyle(ink.opacity(0.78))
                         .lineSpacing(4).padding(24).padding(.top, 20)
                     if eliminado != nil { deshacer }
                     Spacer()
@@ -53,7 +53,7 @@ struct HistorialView: View {
                         }
                     }
                     .font(.subheadline).padding(12)
-                    .background(ink.opacity(0.08), in: Capsule())
+                    .cristal(24)
                     .padding(.horizontal, 20).padding(.top, 18)
                     HStack {
                         Toggle("favoritos", systemImage: soloFavoritos ? "star.fill" : "star", isOn: $soloFavoritos)
@@ -68,15 +68,15 @@ struct HistorialView: View {
                             }
                         }
                     }
-                    .font(.footnote.bold()).tint(accent).padding(.horizontal, 20).padding(.top, 8)
+                    .font(.footnote.bold()).tint(accent).padding(.horizontal, 12).cristal(24).padding(.horizontal, 20).padding(.top, 8)
                     ScrollView {
                         if visibles.isEmpty {
                             ContentUnavailableView("sin resultados", systemImage: "magnifyingglass",
                                 description: Text("prueba otra búsqueda o cambia el filtro."))
                         }
-                        LazyVStack(spacing: 0) {
-                            ForEach(visibles) { r in fila(r) }
-                        }.padding(.horizontal, 24).padding(.top, 14)
+                        LazyVStack(spacing: 12) {
+                            ForEach(visibles) { r in fila(r).padding(.horizontal, 14).cristal() }
+                        }.padding(.horizontal, 14).padding(.vertical, 14)
                     }
                     .scrollDismissesKeyboard(.interactively)
                     if eliminado != nil { deshacer }
@@ -88,7 +88,7 @@ struct HistorialView: View {
                             Text("los archivos se mantienen en fotos.")
                         }
                         .font(.system(size: 12, weight: .bold, design: .monospaced)).tracking(2)
-                        .foregroundStyle(ink.opacity(0.5)).frame(maxWidth: .infinity).padding(.vertical, 18)
+                        .foregroundStyle(ink.opacity(0.85)).frame(maxWidth: .infinity).padding(.vertical, 14).cristal(24).padding(.horizontal, 20)
                 }
             }
         }
@@ -103,10 +103,9 @@ struct HistorialView: View {
 
     private func fila(_ r: Registro) -> some View {
         VStack(spacing: 0) {
-            Rectangle().fill(ink.opacity(0.12)).frame(height: 1)
             HStack(alignment: .top, spacing: 14) {
                 VStack(spacing: 0) {
-                    portada(r).frame(width: 64, height: 64).clipped()
+                    portada(r).frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 15))
                     let marcado = r.favorito == true
                     Button(marcado ? "quitar de favoritos" : "añadir a favoritos",
                            systemImage: marcado ? "star.fill" : "star") {
@@ -123,7 +122,7 @@ struct HistorialView: View {
                     }
                     Text("\(r.fuente.uppercased())  /  \(r.fecha.formatted(date: .abbreviated, time: .shortened))\(r.cantidad > 1 ? "  /  \(r.cantidad) fotos" : "")")
                         .font(.system(size: 10, weight: .medium, design: .monospaced)).tracking(1)
-                        .foregroundStyle(ink.opacity(0.45))
+                        .foregroundStyle(ink.opacity(0.78))
                     HStack(spacing: 14) {
 
                         Button("REPETIR") { repetir(r.link); dismiss() }.foregroundStyle(accent)
@@ -137,7 +136,7 @@ struct HistorialView: View {
                     HStack {
                         Text(r.coleccion ?? "").foregroundStyle(accent).lineLimit(1)
                         Spacer()
-                        Button("QUITAR") { eliminado = r; historial.borrar(r) }.foregroundStyle(ink.opacity(0.4))
+                        Button("QUITAR") { eliminado = r; historial.borrar(r) }.foregroundStyle(ink.opacity(0.75))
                     }
                     .font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.2).padding(.top, 3)
                 }
@@ -151,7 +150,7 @@ struct HistorialView: View {
             AsyncImage(url: u) { img in img.resizable().scaledToFill() } placeholder: { ink.opacity(0.08) }
         } else {
             ZStack { ink.opacity(0.08); Text(r.fuente.prefix(1).uppercased())
-                .font(.system(size: 22, weight: .black)).foregroundStyle(ink.opacity(0.4)) }
+                .font(.system(size: 22, weight: .black)).foregroundStyle(ink.opacity(0.75)) }
         }
     }
 

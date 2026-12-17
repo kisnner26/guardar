@@ -49,8 +49,9 @@ struct ActividadView: View {
                     }
                     Text("se cuentan los enlaces del historial filtrado. repetir un enlace actualiza su fecha.")
                         .font(.caption).foregroundStyle(.secondary)
-                }.padding(24)
+                }.padding(20).cristal(30).padding(14)
             }
+            .background { Paisaje() }
             .navigationTitle("actividad").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("cerrar") { dismiss() } }
         }

@@ -31,7 +31,7 @@ struct FichaView: View {
                             .accessibilityLabel("código qr del enlace")
                     }
                     TextField("colección", text: $coleccion)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain).padding(14).background(.black.opacity(0.26), in: RoundedRectangle(cornerRadius: 16))
                     let nombres = Set(historial.items.compactMap(\.coleccion)).subtracting([""]).sorted()
                     if !nombres.isEmpty {
                         ScrollView(.horizontal) {
@@ -43,9 +43,10 @@ struct FichaView: View {
                         }
                     }
                     TextField("nota personal", text: $nota, axis: .vertical)
-                        .lineLimit(3...8).textFieldStyle(.roundedBorder)
-                }.padding(22)
+                        .lineLimit(3...8).textFieldStyle(.plain).padding(14).background(.black.opacity(0.26), in: RoundedRectangle(cornerRadius: 16))
+                }.padding(20).cristal(30).padding(14)
             }
+            .background { Paisaje() }
             .navigationTitle("detalle").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("cancelar") { dismiss() } }

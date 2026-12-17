@@ -11,7 +11,7 @@ struct ColaView: View {
     @State private var aviso = ""
     @State private var borrar = ""
     private let aplicar: (String) -> Void
-    private let accent = Color(red: 1, green: 0.36, blue: 0.2)
+    private let accent = Color.hielo
 
     init(texto: String, aplicar: @escaping (String) -> Void) {
         _cola = State(initialValue: Cola(enlaces: Downloader.extractLinks(texto)))
@@ -49,7 +49,7 @@ struct ColaView: View {
                         Button("vaciar cola", role: .destructive) { cola.enlaces = [] }
                     }.disabled(cola.enlaces.isEmpty)
                 }
-                .font(.subheadline.bold()).padding(.horizontal, 18).padding(.vertical, 10)
+                .font(.subheadline.bold()).padding(.horizontal, 16).padding(.vertical, 14).cristal().padding(.horizontal, 12)
                 if !aviso.isEmpty { Text(aviso).font(.caption).foregroundStyle(.secondary) }
                 if cola.enlaces.isEmpty {
                     ContentUnavailableView("cola vacía", systemImage: "text.badge.plus",
@@ -60,19 +60,21 @@ struct ColaView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(Downloader.fuente(url).uppercased()).font(.caption.monospaced().bold()).foregroundStyle(accent)
                                 Text(url.absoluteString).font(.footnote).lineLimit(2).truncationMode(.middle)
-                            }.padding(.vertical, 4)
+                            }.padding(12).frame(maxWidth: .infinity, alignment: .leading).cristal(20)
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
                         }
                         .onDelete { cola.enlaces.remove(atOffsets: $0) }
                         .onMove { cola.enlaces.move(fromOffsets: $0, toOffset: $1) }
-                    }.listStyle(.plain).environment(\.editMode, .constant(.active))
+                    }.listStyle(.plain).scrollContentBackground(.hidden).environment(\.editMode, .constant(.active))
                 }
                 Button {
                     aplicar(texto)
                     dismiss()
                 } label: {
                     Text("aplicar cola (\(cola.enlaces.count))").bold().frame(maxWidth: .infinity).padding(8)
-                }.buttonStyle(.borderedProminent).foregroundStyle(.black).padding()
+                }.buttonStyle(.plain).foregroundStyle(.white).padding(8).cristal(28, activo: true).padding()
             }
+            .background { Paisaje() }
             .navigationTitle("lote").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("cancelar") { dismiss() } }
