@@ -5,6 +5,9 @@ struct SvcID: Identifiable { let svc: Servicio; var id: String { svc.dominio } }
 struct ContentView: View {
     enum Phase: Equatable { case idle, working(String), done(String), failed(String) }
 
+    @State private var detener = false
+    @State private var quedanMas = false
+    @State private var pendientes = ""
     @State private var text = ""
     @State private var phase: Phase = .idle
     @FocusState private var focused: Bool
@@ -36,6 +39,7 @@ struct ContentView: View {
                             .tracking(2).foregroundStyle(ink.opacity(0.6))
                             .padding(.vertical, 8).padding(.leading, 16)
                     }
+                    .disabled(isWorking)
                     Button { showSettings = true } label: {
                         Text("AJUSTES").font(.system(size: 12, weight: .medium, design: .monospaced))
                             .tracking(2).foregroundStyle(ink.opacity(0.6))
@@ -57,16 +61,24 @@ struct ContentView: View {
                     .font(.system(size: 15, design: .monospaced)).foregroundStyle(ink)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($focused)
+                    .disabled(isWorking)
                     .padding(16)
                     .overlay(Rectangle().stroke(ink.opacity(0.25), lineWidth: 1))
                     .submitLabel(.go).onSubmit(start)
 
                 HStack(spacing: 10) {
-                    Button(action: paste) { label("pegar", filled: false) }
-                    Button(action: start) { label(isWorking ? "descargando" : "descargar", filled: true) }
+                    Button(action: paste) { label("pegar", filled: false) }.disabled(isWorking)
+                    Button(action: start) { label(isWorking ? "descargando" : (!text.isEmpty && text == pendientes ? "continuar" : "descargar"), filled: true) }
                         .disabled(isWorking || text.isEmpty)
                 }
                 .padding(.top, 10)
+
+                if isWorking && quedanMas {
+                    Button(detener ? "seguir con el lote" : "detener después del actual") {
+                        detener.toggle()
+                    }
+                    .font(.footnote.bold()).foregroundStyle(accent).padding(.top, 12)
+                }
 
                 Button(action: igButton) {
                     Text((igLogged ? "instagram conectado  /  salir" : "iniciar sesion en instagram").uppercased())
@@ -170,11 +182,20 @@ struct ContentView: View {
         guard !isWorking else { return }
         let links = Downloader.extractLinks(text)
         guard !links.isEmpty else { phase = .failed(GuardarError.badLink.localizedDescription); return }
+        detener = false
+        quedanMas = links.count > 1
+        phase = .working("preparando descarga")
         Task {
+            var restantes: [String] = []
             var ok = 0, fail = 0
             var lastError = ""
             var last: Registro?
             for (i, link) in links.enumerated() {
+                if detener {
+                    restantes.append(contentsOf: links.dropFirst(i).map(\.absoluteString))
+                    break
+                }
+                quedanMas = i + 1 < links.count
                 let tag = links.count > 1 ? "\(i + 1) de \(links.count): " : ""
                 do {
                     progress = 0
@@ -189,14 +210,19 @@ struct ContentView: View {
                     historial.agregar(reg)
                     last = reg; ok += 1
                 } catch {
+                    restantes.append(link.absoluteString)
                     fail += 1; lastError = error.localizedDescription
                 }
             }
             progress = nil
             result = last
-            if fail == 0 {
+            pendientes = restantes.joined(separator: "\n")
+            text = pendientes
+            if restantes.count > fail {
+                let resumen = "\(ok) guardados, \(restantes.count) pendientes"
+                phase = fail == 0 ? .done(resumen) : .failed(resumen + " (\(fail) con error)")
+            } else if fail == 0 {
                 phase = .done(ok == 1 ? "guardado en fotos" : "\(ok) guardados en fotos")
-                text = ""
                 if Ajuste.on(Ajuste.haptics) { UINotificationFeedbackGenerator().notificationOccurred(.success) }
             } else {
                 phase = .failed(ok > 0 ? "\(ok) guardados, \(fail) fallaron. \(lastError)" : lastError)
