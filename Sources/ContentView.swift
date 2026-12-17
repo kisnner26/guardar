@@ -55,7 +55,7 @@ struct ContentView: View {
     private var panel: some View {
         VStack(spacing: 16) {
             HStack {
-                Label("guardar", systemImage: "arrow.down.to.line.compact")
+                Label("guardar", systemImage: "arrow.down.to.line")
                     .font(.title2.weight(.semibold)).tracking(-0.7)
                 Spacer()
                 Button { showHistory = true } label: {
