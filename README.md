@@ -24,6 +24,21 @@ app de iphone para bajar videos de tiktok, reels de instagram y videos de x pega
 - album propio opcional, vibracion, descarga al pegar o al abrir, todo configurable
 - swiftui puro, sin dependencias, ios 17 o superior
 
+## editar lote
+
+abre el editor para añadir enlaces del portapapeles o importar un txt utf-8 de hasta 256 kb. puedes arrastrar filas, quitar enlaces, invertir el orden, agrupar por plataforma o compartir la cola. omitir ya descargados compara las urls exactas con el historial local.
+
+guarda una lista con nombre para reutilizarla o combinarla con otra. aplicar devuelve la cola al campo principal para revisarla antes de descargar. cancelar descarta la edición de la cola. las listas guardadas se conservan.
+
+sin historial evita registrar las descargas de la pantalla principal mientras esté activo. los archivos se siguen guardando en fotos. las listas y las descargas desde atajos son independientes.
+
+## explorar el historial
+
+- detalle permite abrir la publicación, generar un qr del enlace, añadir una nota y asignar una colección. las notas y colecciones se incluyen en la búsqueda.
+- filtra por formato, periodo o colección. ordena por fecha, autor o cantidad de archivos.
+- el botón aleatorio abre una ficha entre los resultados visibles. el gráfico resume los últimos siete días y destaca los cinco autores con más publicaciones de la selección.
+- puedes deshacer la última eliminación individual mientras sigas en el historial. borrar todo es definitivo.
+
 ## como funciona
 
 | origen | metodo |
