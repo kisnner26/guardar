@@ -6,6 +6,7 @@ struct HistorialView: View {
     @State private var consulta = ""
     @State private var soloFavoritos = false
     @State private var confirmarBorrado = false
+    @State private var actividad = false
     @State private var ficha: Registro?
     @State private var eliminado: Registro?
     @State private var filtro = FiltroHistorial()
@@ -15,6 +16,7 @@ struct HistorialView: View {
     private let accent = Color(red: 1.0, green: 0.36, blue: 0.2)
 
     var body: some View {
+        let visibles = filtro.aplicar(historial.items.filter { $0.coincide(consulta, soloFavoritos: soloFavoritos) })
         ZStack {
             Color(red: 0.05, green: 0.05, blue: 0.05).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
@@ -22,6 +24,12 @@ struct HistorialView: View {
                     Text("HISTORIAL").font(.system(size: 12, weight: .medium, design: .monospaced))
                         .tracking(3).foregroundStyle(accent)
                     Spacer()
+                    Button("actividad", systemImage: "chart.bar.fill") { actividad = true }
+                        .labelStyle(.iconOnly).foregroundStyle(accent).frame(width: 44, height: 44)
+                        .disabled(visibles.isEmpty)
+                    Button("al azar", systemImage: "shuffle") { ficha = visibles.randomElement() }
+                        .labelStyle(.iconOnly).foregroundStyle(accent).frame(width: 44, height: 44)
+                        .disabled(visibles.isEmpty)
                     Button("CERRAR") { dismiss() }
                         .font(.system(size: 12, weight: .medium, design: .monospaced)).tracking(2)
                         .foregroundStyle(ink.opacity(0.6))
@@ -34,7 +42,6 @@ struct HistorialView: View {
                     if eliminado != nil { deshacer }
                     Spacer()
                 } else {
-                    let visibles = filtro.aplicar(historial.items.filter { $0.coincide(consulta, soloFavoritos: soloFavoritos) })
                     HStack {
                         Image(systemName: "magnifyingglass").accessibilityHidden(true)
                         TextField("título, autor, plataforma o link", text: $consulta)
@@ -84,6 +91,9 @@ struct HistorialView: View {
                         .foregroundStyle(ink.opacity(0.5)).frame(maxWidth: .infinity).padding(.vertical, 18)
                 }
             }
+        }
+        .sheet(isPresented: $actividad) {
+            ActividadView(registros: visibles).tint(accent)
         }
         .sheet(item: $ficha) { r in
             FichaView(registro: r, historial: historial).tint(accent)
