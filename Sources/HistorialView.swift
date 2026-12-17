@@ -6,6 +6,9 @@ struct HistorialView: View {
     @State private var consulta = ""
     @State private var soloFavoritos = false
     @State private var confirmarBorrado = false
+    @State private var ficha: Registro?
+    @State private var eliminado: Registro?
+    @State private var filtro = FiltroHistorial()
     var repetir: (String) -> Void
 
     private let ink = Color(red: 0.96, green: 0.94, blue: 0.89)
@@ -28,9 +31,10 @@ struct HistorialView: View {
                     Text("todavia no hay descargas.\nlo que guardes aparece aqui.")
                         .font(.system(size: 14, design: .monospaced)).foregroundStyle(ink.opacity(0.45))
                         .lineSpacing(4).padding(24).padding(.top, 20)
+                    if eliminado != nil { deshacer }
                     Spacer()
                 } else {
-                    let visibles = historial.items.filter { $0.coincide(consulta, soloFavoritos: soloFavoritos) }
+                    let visibles = filtro.aplicar(historial.items.filter { $0.coincide(consulta, soloFavoritos: soloFavoritos) })
                     HStack {
                         Image(systemName: "magnifyingglass").accessibilityHidden(true)
                         TextField("título, autor, plataforma o link", text: $consulta)
@@ -47,6 +51,7 @@ struct HistorialView: View {
                     HStack {
                         Toggle("favoritos", systemImage: soloFavoritos ? "star.fill" : "star", isOn: $soloFavoritos)
                             .toggleStyle(.button)
+                        filtros
                         Spacer()
                         Text("\(visibles.count) de \(historial.items.count)").monospacedDigit()
                         if !visibles.isEmpty {
@@ -67,9 +72,10 @@ struct HistorialView: View {
                         }.padding(.horizontal, 24).padding(.top, 14)
                     }
                     .scrollDismissesKeyboard(.interactively)
+                    if eliminado != nil { deshacer }
                     Button("BORRAR TODO") { confirmarBorrado = true }
                         .confirmationDialog("¿borrar todo el historial, incluidos los favoritos?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
-                            Button("borrar todo", role: .destructive) { historial.borrarTodo() }
+                            Button("borrar todo", role: .destructive) { eliminado = nil; historial.borrarTodo() }
                             Button("cancelar", role: .cancel) {}
                         } message: {
                             Text("los archivos se mantienen en fotos.")
@@ -78,6 +84,9 @@ struct HistorialView: View {
                         .foregroundStyle(ink.opacity(0.5)).frame(maxWidth: .infinity).padding(.vertical, 18)
                 }
             }
+        }
+        .sheet(item: $ficha) { r in
+            FichaView(registro: r, historial: historial).tint(accent)
         }
         .preferredColorScheme(.dark)
     }
@@ -105,10 +114,20 @@ struct HistorialView: View {
                     Text("\(r.fuente.uppercased())  /  \(r.fecha.formatted(date: .abbreviated, time: .shortened))\(r.cantidad > 1 ? "  /  \(r.cantidad) fotos" : "")")
                         .font(.system(size: 10, weight: .medium, design: .monospaced)).tracking(1)
                         .foregroundStyle(ink.opacity(0.45))
-                    HStack(spacing: 18) {
+                    HStack(spacing: 14) {
+
                         Button("REPETIR") { repetir(r.link); dismiss() }.foregroundStyle(accent)
                         Button("COPIAR") { UIPasteboard.general.string = r.link }.foregroundStyle(ink.opacity(0.6))
-                        Button("QUITAR") { historial.borrar(r) }.foregroundStyle(ink.opacity(0.4))
+                        Button("DETALLE") { ficha = r }.foregroundStyle(ink)
+                    }
+                    .font(.caption.monospaced().bold())
+                    if let nota = r.nota, !nota.isEmpty {
+                        Text(nota).font(.caption).lineLimit(2)
+                    }
+                    HStack {
+                        Text(r.coleccion ?? "").foregroundStyle(accent).lineLimit(1)
+                        Spacer()
+                        Button("QUITAR") { eliminado = r; historial.borrar(r) }.foregroundStyle(ink.opacity(0.4))
                     }
                     .font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.2).padding(.top, 3)
                 }
@@ -123,6 +142,44 @@ struct HistorialView: View {
         } else {
             ZStack { ink.opacity(0.08); Text(r.fuente.prefix(1).uppercased())
                 .font(.system(size: 22, weight: .black)).foregroundStyle(ink.opacity(0.4)) }
+        }
+    }
+
+    private var deshacer: some View {
+        Button("deshacer último borrado", systemImage: "arrow.uturn.backward") {
+            if let eliminado { historial.restaurar(eliminado) }
+            eliminado = nil
+        }.foregroundStyle(accent).padding(.horizontal, 24)
+    }
+
+    private var filtros: some View {
+        Menu {
+            Picker("formato", selection: $filtro.tipo) {
+                ForEach(FiltroHistorial.Tipo.allCases, id: \.self) { Text($0.rawValue) }
+            }.pickerStyle(.menu)
+            Picker("periodo", selection: $filtro.dias) {
+                Text("siempre").tag(0)
+                Text("hoy").tag(1)
+                Text("últimos 7 días").tag(7)
+                Text("últimos 30 días").tag(30)
+            }.pickerStyle(.menu)
+            Picker("colección", selection: $filtro.coleccion) {
+                Text("todas").tag("")
+                ForEach(Set(historial.items.compactMap(\.coleccion)).subtracting([""]).sorted(), id: \.self) {
+                    Text($0)
+                }
+            }.pickerStyle(.menu)
+            Picker("orden", selection: $filtro.orden) {
+                ForEach(FiltroHistorial.Orden.allCases, id: \.self) { Text($0.rawValue) }
+            }.pickerStyle(.menu)
+            Button("restablecer") {
+                filtro = FiltroHistorial()
+                consulta = ""
+                soloFavoritos = false
+            }
+        } label: {
+            Label("filtros", systemImage: filtro == FiltroHistorial() ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                .labelStyle(.iconOnly).frame(width: 44, height: 44)
         }
     }
 }
