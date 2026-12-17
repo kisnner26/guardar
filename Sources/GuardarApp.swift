@@ -7,7 +7,7 @@ struct GuardarApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ContentView().preferredColorScheme(.dark)
+                ContentView().preferredColorScheme(.dark).tint(.hielo)
                 if showIntro {
                     IntroView().transition(.opacity).zIndex(1)
                 }
