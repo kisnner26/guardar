@@ -5,6 +5,8 @@ struct SvcID: Identifiable { let svc: Servicio; var id: String { svc.dominio } }
 struct ContentView: View {
     enum Phase: Equatable { case idle, working(String), done(String), failed(String) }
 
+    @State private var editarCola = false
+    @State private var privado = false
     @State private var detener = false
     @State private var quedanMas = false
     @State private var pendientes = ""
@@ -54,7 +56,17 @@ struct ContentView: View {
                     .font(.system(size: 14)).foregroundStyle(ink.opacity(0.55))
                     .padding(.top, 12)
 
-                Spacer(minLength: 24)
+                Spacer(minLength: 16)
+                HStack {
+                    Button("editar lote", systemImage: "list.number") {
+                        focused = false
+                        editarCola = true
+                    }
+                    Spacer()
+                    Toggle("sin historial", systemImage: privado ? "eye.slash.fill" : "eye", isOn: $privado)
+                        .toggleStyle(.button)
+                }
+                .disabled(isWorking).font(.footnote.bold()).tint(accent).padding(.bottom, 10)
 
                 TextField("", text: $text, prompt: Text("tiktok, instagram, x o reddit").foregroundColor(ink.opacity(0.3)), axis: .vertical)
                     .lineLimit(1...5)
@@ -103,6 +115,9 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, p in if p == .active { grabClipboardIfLink() } }
         .onAppear { grabClipboardIfLink(); Task { igLogged = await IGSession.isLoggedIn(); redditLogged = await IGSession.isLoggedIn(.reddit) } }
+        .sheet(isPresented: $editarCola) {
+            ColaView(texto: text) { text = $0; phase = .idle; result = nil }
+        }
         .sheet(isPresented: $showHistory) { HistorialView { link in text = link; start() } }
         .sheet(isPresented: $showSettings) { AjustesView(igLogged: $igLogged, redditLogged: $redditLogged, openLogin: { s in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { loginSvc = s } }) }
@@ -207,7 +222,7 @@ struct ContentView: View {
                                        fuente: Downloader.fuente(link),
                                        portada: (clip.cover ?? clip.images.first)?.absoluteString,
                                        fecha: Date(), cantidad: n, esVideo: clip.video != nil)
-                    historial.agregar(reg)
+                    if !privado { historial.agregar(reg) }
                     last = reg; ok += 1
                 } catch {
                     restantes.append(link.absoluteString)
