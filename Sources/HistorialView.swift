@@ -3,6 +3,9 @@ import SwiftUI
 struct HistorialView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var historial = Historial.shared
+    @State private var consulta = ""
+    @State private var soloFavoritos = false
+    @State private var confirmarBorrado = false
     var repetir: (String) -> Void
 
     private let ink = Color(red: 0.96, green: 0.94, blue: 0.89)
@@ -27,12 +30,50 @@ struct HistorialView: View {
                         .lineSpacing(4).padding(24).padding(.top, 20)
                     Spacer()
                 } else {
+                    let visibles = historial.items.filter { $0.coincide(consulta, soloFavoritos: soloFavoritos) }
+                    HStack {
+                        Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                        TextField("título, autor, plataforma o link", text: $consulta)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        if !consulta.isEmpty {
+                            Button("limpiar búsqueda", systemImage: "xmark.circle.fill") { consulta = "" }
+                                .labelStyle(.iconOnly)
+                        }
+                    }
+                    .font(.subheadline).padding(12)
+                    .background(ink.opacity(0.08), in: Capsule())
+                    .padding(.horizontal, 20).padding(.top, 18)
+                    HStack {
+                        Toggle("favoritos", systemImage: soloFavoritos ? "star.fill" : "star", isOn: $soloFavoritos)
+                            .toggleStyle(.button)
+                        Spacer()
+                        Text("\(visibles.count) de \(historial.items.count)").monospacedDigit()
+                        if !visibles.isEmpty {
+                            ShareLink(item: visibles.map(\.link).joined(separator: "\n")) {
+                                Label("compartir enlaces visibles", systemImage: "square.and.arrow.up")
+                                    .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                            }
+                        }
+                    }
+                    .font(.footnote.bold()).tint(accent).padding(.horizontal, 20).padding(.top, 8)
                     ScrollView {
+                        if visibles.isEmpty {
+                            ContentUnavailableView("sin resultados", systemImage: "magnifyingglass",
+                                description: Text("prueba otra búsqueda o cambia el filtro."))
+                        }
                         LazyVStack(spacing: 0) {
-                            ForEach(historial.items) { r in fila(r) }
+                            ForEach(visibles) { r in fila(r) }
                         }.padding(.horizontal, 24).padding(.top, 14)
                     }
-                    Button("BORRAR TODO") { historial.borrarTodo() }
+                    .scrollDismissesKeyboard(.interactively)
+                    Button("BORRAR TODO") { confirmarBorrado = true }
+                        .confirmationDialog("¿borrar todo el historial, incluidos los favoritos?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
+                            Button("borrar todo", role: .destructive) { historial.borrarTodo() }
+                            Button("cancelar", role: .cancel) {}
+                        } message: {
+                            Text("los archivos se mantienen en fotos.")
+                        }
                         .font(.system(size: 12, weight: .bold, design: .monospaced)).tracking(2)
                         .foregroundStyle(ink.opacity(0.5)).frame(maxWidth: .infinity).padding(.vertical, 18)
                 }
@@ -45,10 +86,22 @@ struct HistorialView: View {
         VStack(spacing: 0) {
             Rectangle().fill(ink.opacity(0.12)).frame(height: 1)
             HStack(alignment: .top, spacing: 14) {
-                portada(r).frame(width: 64, height: 64).clipped()
+                VStack(spacing: 0) {
+                    portada(r).frame(width: 64, height: 64).clipped()
+                    let marcado = r.favorito == true
+                    Button(marcado ? "quitar de favoritos" : "añadir a favoritos",
+                           systemImage: marcado ? "star.fill" : "star") {
+                        historial.alternarFavorito(r)
+                    }
+                    .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    .foregroundStyle(marcado ? accent : ink.opacity(0.65))
+                }
                 VStack(alignment: .leading, spacing: 5) {
                     Text(r.titulo.isEmpty ? (URL(string: r.link)?.host ?? r.link) : r.titulo)
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(ink).lineLimit(2)
+                    if !r.autor.isEmpty {
+                        Text(r.autor).font(.caption).foregroundStyle(ink.opacity(0.7)).lineLimit(1)
+                    }
                     Text("\(r.fuente.uppercased())  /  \(r.fecha.formatted(date: .abbreviated, time: .shortened))\(r.cantidad > 1 ? "  /  \(r.cantidad) fotos" : "")")
                         .font(.system(size: 10, weight: .medium, design: .monospaced)).tracking(1)
                         .foregroundStyle(ink.opacity(0.45))
