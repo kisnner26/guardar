@@ -22,6 +22,7 @@ struct AjustesView: View {
     @AppStorage(Ajuste.hd) private var hd = true
     @AppStorage(Ajuste.haptics) private var haptics = true
     @AppStorage(Ajuste.autoOpen) private var autoOpen = false
+    @State private var confirmarBorrado = false
     @ObservedObject private var historial = Historial.shared
     @State private var limpio = false
     @Binding var igLogged: Bool
@@ -98,7 +99,11 @@ struct AjustesView: View {
                             .font(.system(size: 12, design: .monospaced)).foregroundStyle(ink.opacity(0.5))
                     }.padding(.vertical, 14)
                     HStack(spacing: 10) {
-                        Button { historial.borrarTodo() } label: { chip("borrar historial") }
+                        Button { confirmarBorrado = true } label: { chip("borrar historial") }
+                            .confirmationDialog("¿borrar todo el historial, incluidos los favoritos?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
+                                Button("borrar todo", role: .destructive) { historial.borrarTodo() }
+                                Button("cancelar", role: .cancel) {}
+                            }
                         Button { limpiarTemporales() } label: { chip(limpio ? "listo" : "limpiar temporales") }
                     }
 
