@@ -16,6 +16,8 @@ app de iphone para bajar videos de tiktok, reels de instagram y videos de x pega
 - videos, gif y fotos de tweets de x
 - videos, galerias e imagenes de reddit, uniendo video y audio en el telefono
 - streamable, bluesky, enlaces directos a mp4, mov, gif o imagen, y cualquier pagina que exponga un mp4
+- permite detener un lote después del enlace actual. continuar procesa solo los pendientes y fallidos que quedan en el campo
+- favoritos con estrella, búsqueda por título, autor, plataforma o enlace y opción de compartir todos los enlaces visibles
 - historial local con portada, repetir, copiar y borrar; estadisticas por plataforma
 - barra de progreso real y tarjeta de resultado con acceso directo a fotos
 - accion "guardar video" para la app atajos y siri
