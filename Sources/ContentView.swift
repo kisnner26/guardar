@@ -29,89 +29,12 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Color(red: 0.05, green: 0.05, blue: 0.05).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("GUARDAR")
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .tracking(3).foregroundStyle(accent)
-                    Spacer()
-                    Button { showHistory = true } label: {
-                        Text(historial.items.isEmpty ? "HISTORIAL" : "HISTORIAL \(historial.items.count)")
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .tracking(2).foregroundStyle(ink.opacity(0.6))
-                            .padding(.vertical, 8).padding(.leading, 16)
-                    }
-                    .disabled(isWorking)
-                    Button { showSettings = true } label: {
-                        Text("AJUSTES").font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .tracking(2).foregroundStyle(ink.opacity(0.6))
-                            .padding(.vertical, 8).padding(.leading, 16)
-                    }
-                }.padding(.top, 20)
-                Text("pega el link.\nse guarda solo.")
-                    .font(.system(size: 46, weight: .black, design: .default))
-                    .foregroundStyle(ink).lineSpacing(-4)
-                    .padding(.top, 14)
-                Text("tiktok, instagram, x, reddit y mas. varios links a la vez. va directo a fotos, sin pasar por icloud drive.")
-                    .font(.system(size: 14)).foregroundStyle(ink.opacity(0.55))
-                    .padding(.top, 12)
-
-                Spacer(minLength: 16)
-                HStack {
-                    Button("editar lote", systemImage: "list.number") {
-                        focused = false
-                        editarCola = true
-                    }
-                    Spacer()
-                    Toggle("sin historial", systemImage: privado ? "eye.slash.fill" : "eye", isOn: $privado)
-                        .toggleStyle(.button)
+            GeometryReader { espacio in
+                ScrollView {
+                    panel.frame(minHeight: espacio.size.height)
                 }
-                .disabled(isWorking).font(.footnote.bold()).tint(accent).padding(.bottom, 10)
-
-                TextField("", text: $text, prompt: Text("tiktok, instagram, x o reddit").foregroundColor(ink.opacity(0.3)), axis: .vertical)
-                    .lineLimit(1...5)
-                    .font(.system(size: 15, design: .monospaced)).foregroundStyle(ink)
-                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .focused($focused)
-                    .disabled(isWorking)
-                    .padding(16)
-                    .overlay(Rectangle().stroke(ink.opacity(0.25), lineWidth: 1))
-                    .submitLabel(.go).onSubmit(start)
-
-                HStack(spacing: 10) {
-                    Button(action: paste) { label("pegar", filled: false) }.disabled(isWorking)
-                    Button(action: start) { label(isWorking ? "descargando" : (!text.isEmpty && text == pendientes ? "continuar" : "descargar"), filled: true) }
-                        .disabled(isWorking || text.isEmpty)
-                }
-                .padding(.top, 10)
-
-                if isWorking && quedanMas {
-                    Button(detener ? "seguir con el lote" : "detener después del actual") {
-                        detener.toggle()
-                    }
-                    .font(.footnote.bold()).foregroundStyle(accent).padding(.top, 12)
-                }
-
-                Button(action: igButton) {
-                    Text((igLogged ? "instagram conectado  /  salir" : "iniciar sesion en instagram").uppercased())
-                        .font(.system(size: 11, weight: .medium, design: .monospaced)).tracking(1.2)
-                        .foregroundStyle(igLogged ? accent : ink.opacity(0.45))
-                }
-                .padding(.top, 16)
-
-                status.padding(.top, 22)
-                if let p = progress, isWorking {
-                    GeometryReader { g in
-                        ZStack(alignment: .leading) {
-                            Rectangle().fill(ink.opacity(0.12))
-                            Rectangle().fill(accent).frame(width: g.size.width * p)
-                        }
-                    }.frame(height: 3).padding(.top, 12).animation(.easeOut(duration: 0.2), value: progress)
-                }
-                if let r = result, !isWorking { tarjeta(r).padding(.top, 18) }
-                Spacer(minLength: 0)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .padding(.horizontal, 24)
         }
         .onChange(of: scenePhase) { _, p in if p == .active { grabClipboardIfLink() } }
         .onAppear { grabClipboardIfLink(); Task { igLogged = await IGSession.isLoggedIn(); redditLogged = await IGSession.isLoggedIn(.reddit) } }
@@ -127,6 +50,92 @@ struct ContentView: View {
                 phase = .done("\(item.svc.titulo) conectado")
             }
         }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("GUARDAR")
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .tracking(3).foregroundStyle(accent)
+                Spacer()
+                Button { showHistory = true } label: {
+                    Text(historial.items.isEmpty ? "HISTORIAL" : "HISTORIAL \(historial.items.count)")
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .tracking(2).foregroundStyle(ink.opacity(0.6))
+                        .padding(.vertical, 8).padding(.leading, 16)
+                }
+                .disabled(isWorking)
+                Button { showSettings = true } label: {
+                    Text("AJUSTES").font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .tracking(2).foregroundStyle(ink.opacity(0.6))
+                        .padding(.vertical, 8).padding(.leading, 16)
+                }
+            }.padding(.top, 20)
+            Text("pega el link.\nse guarda solo.")
+                .font(.system(size: 46, weight: .black, design: .default))
+                .foregroundStyle(ink).lineSpacing(-4)
+                .padding(.top, 14)
+            Text("tiktok, instagram, x, reddit y mas. varios links a la vez. va directo a fotos, sin pasar por icloud drive.")
+                .font(.system(size: 14)).foregroundStyle(ink.opacity(0.55))
+                .padding(.top, 12)
+
+            Spacer(minLength: 16)
+            HStack {
+                Button("editar lote", systemImage: "list.number") {
+                    focused = false
+                    editarCola = true
+                }
+                Spacer()
+                Toggle("sin historial", systemImage: privado ? "eye.slash.fill" : "eye", isOn: $privado)
+                    .toggleStyle(.button)
+            }
+            .disabled(isWorking).font(.footnote.bold()).tint(accent).padding(.bottom, 10)
+
+            TextField("", text: $text, prompt: Text("tiktok, instagram, x o reddit").foregroundColor(ink.opacity(0.3)), axis: .vertical)
+                .lineLimit(1...5)
+                .font(.system(size: 15, design: .monospaced)).foregroundStyle(ink)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .focused($focused)
+                .disabled(isWorking)
+                .padding(16)
+                .overlay(Rectangle().stroke(ink.opacity(0.25), lineWidth: 1))
+                .submitLabel(.go).onSubmit(start)
+
+            HStack(spacing: 10) {
+                Button(action: paste) { label("pegar", filled: false) }.disabled(isWorking)
+                Button(action: start) { label(isWorking ? "descargando" : (!text.isEmpty && text == pendientes ? "continuar" : "descargar"), filled: true) }
+                    .disabled(isWorking || text.isEmpty)
+            }
+            .padding(.top, 10)
+
+            if isWorking && quedanMas {
+                Button(detener ? "seguir con el lote" : "detener después del actual") {
+                    detener.toggle()
+                }
+                .font(.footnote.bold()).foregroundStyle(accent).padding(.top, 12)
+            }
+
+            Button(action: igButton) {
+                Text((igLogged ? "instagram conectado  /  salir" : "iniciar sesion en instagram").uppercased())
+                    .font(.system(size: 11, weight: .medium, design: .monospaced)).tracking(1.2)
+                    .foregroundStyle(igLogged ? accent : ink.opacity(0.45))
+            }
+            .padding(.top, 16)
+
+            status.padding(.top, 22)
+            if let p = progress, isWorking {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(ink.opacity(0.12))
+                        Rectangle().fill(accent).frame(width: g.size.width * p)
+                    }
+                }.frame(height: 3).padding(.top, 12).animation(.easeOut(duration: 0.2), value: progress)
+            }
+            if let r = result, !isWorking { tarjeta(r).padding(.top, 18) }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 24)
     }
 
     private var isWorking: Bool { if case .working = phase { return true } else { return false } }
@@ -186,7 +195,8 @@ struct ContentView: View {
     }
 
     private func grabClipboardIfLink() {
-        guard Ajuste.on(Ajuste.clipboard), text.isEmpty, UIPasteboard.general.hasStrings,
+        guard !editarCola, !showHistory, !showSettings, loginSvc == nil, !isWorking,
+              Ajuste.on(Ajuste.clipboard), text.isEmpty, UIPasteboard.general.hasStrings,
               let s = UIPasteboard.general.string, Downloader.extractLink(s) != nil else { return }
         text = s
         if Ajuste.on(Ajuste.autoOpen) { start() }
